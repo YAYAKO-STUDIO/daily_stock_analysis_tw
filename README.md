@@ -13,7 +13,9 @@
   <a href="https://trendshift.io/repositories/18527" target="_blank"><img src="https://trendshift.io/api/badge/repositories/18527" alt="ZhuLinsen%2Fdaily_stock_analysis | Trendshift" width="230" /></a>&nbsp;<a href="https://hellogithub.com/repository/ZhuLinsen/daily_stock_analysis" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=6daa16e405ce46ed97b4a57706aeb29f&claim_uid=pfiJMqhR9uvDGlT&theme=neutral" alt="Featured｜HelloGitHub" width="230" /></a>
 </p>
 
-> 🤖 基于 AI 大模型的 A股/港股/美股自选股智能分析系统，每日自动分析并推送「决策仪表盘」到企业微信/飞书/Telegram/Discord/Slack/邮箱
+> 🤖 基于 AI 大模型的 A股/港股/美股/**台股**自选股智能分析系统，每日自动分析并推送「决策仪表盘」到企业微信/飞书/Telegram/Discord/Slack/邮箱
+>
+> 🇹🇼 **本 Fork 加入台股支援** — 详见下方 [台股使用说明](#-台股支援yayako-fork)。Upstream: [ZhuLinsen/daily_stock_analysis](https://github.com/ZhuLinsen/daily_stock_analysis)
 
 [**产品预览**](#-产品预览) · [**功能特性**](#-功能特性) · [**快速开始**](#-快速开始) · [**推送效果**](#-推送效果) · [**文档中心**](docs/INDEX.md) · [**完整指南**](docs/full-guide.md)
 
@@ -273,6 +275,61 @@ python main.py --webui-only
     <td valign="top"><a href="https://github.com/ZhuLinsen/daily_stock_analysis/issues">提交 Issue</a></td>
   </tr>
 </table>
+
+## 🇹🇼 台股支援（Yayako Fork）
+
+本 Fork 在 upstream 之上加入台灣股市（TWSE + TPEx）支援。架构：
+
+```
+台股代码 → normalize_stock_code() 标准化为 TW2330
+       → DataFetcherManager 路由到 FinMindFetcher
+       → 调用 FinMind API v4 拉行情
+       → 走原生 LLM pipeline → 推送到 Telegram
+```
+
+### 新增的可设定项
+
+| Secret 名称 | 用途 | 取得方式 |
+| :--- | :--- | :--- |
+| `FINMIND_TOKEN` | 台股数据源 token（推荐设定，否则严格限流） | 至 [FinMind](https://finmindtrade.com/) 注册 → 会员专区 → API Token |
+| `STOCK_LIST` | 自选股代码（台股需带前缀 / 后缀） | 例：`TW2330,TW0050,TW00878,TW2317` 或 `2330.TW,0050.TW` |
+
+### 股票代码格式约定
+
+| 格式 | 范例 | 说明 |
+| :--- | :--- | :--- |
+| **`TW` 前缀**（推荐） | `TW2330`、`TW00878` | 与 A 股/港股一致的前缀格式 |
+| **`.TW` 后缀** | `2330.TW`、`00878.TW` | yfinance 兼容格式 |
+| **`.TWO` 后缀** | `6488.TWO` | 上柜股票（TPEx） |
+
+> ⚠️ **不可直接写裸代码** `2330` — 4 位数会与港股/A 股混淆。
+
+### 执行排程
+
+`.github/workflows/00-daily-analysis.yml` 的 cron 已调整为：
+
+```yaml
+schedule:
+  - cron: '0 6 * * 1-5'   # UTC 06:00 = 台北 14:00（收盘后 30 分钟）
+```
+
+若同时分析 A 股 / 港股 / 美股，可改回 `'0 10 * * 1-5'`（北京 18:00）。
+
+### FinMind 免费额度
+
+- 免费版：每小时 600 次请求
+- 7 档股票 × 一天 1 次跑 = 7 次/天，远低于限额
+- FinMindFetcher 内建 `random_sleep(0.3-0.8s)` 流控
+- 如超额会收到 `status=402`，FinMindFetcher 会 raise 明确错误
+
+### 与 upstream 的差异（变更档案）
+
+- 新增：`data_provider/finmind_fetcher.py`
+- 修改：`data_provider/__init__.py` 加 export
+- 修改：`data_provider/base.py` 加 TW 路由（normalize / market detection / fetcher 注册）
+- 修改：`src/core/trading_calendar.py` 加 `XTAI` 交易所与 `Asia/Taipei` 时区
+- 修改：`src/search_service.py` 台股触发繁中新闻偏好
+- 修改：`.github/workflows/00-daily-analysis.yml` cron 改台北时间 + 加 `FINMIND_TOKEN` env
 
 ## 📄 License
 

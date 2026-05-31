@@ -1,9 +1,10 @@
 name: 每日股票分析
 
 on:
-  # 定时触发 - 每天北京时间 18:00 (UTC 10:00)
+  # 定时触发 - 台股优先：台北时间 14:00 (UTC 06:00)，收盘后 30 分钟
+  # 若要兼顾 A 股/港股 18:00 收盘后分析，可改回 '0 10 * * 1-5'
   schedule:
-    - cron: '0 10 * * 1-5'     # 周一到周五，UTC 10:00 = 北京时间 18:00
+    - cron: '0 6 * * 1-5'      # 周一到周五，UTC 06:00 = 台北 14:00
   
   # 手动触发
   workflow_dispatch:
@@ -232,6 +233,8 @@ jobs:
           # 数据源
           # ==========================================
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+          # FinMind 台股数据源（必填以启用台股；免费 tier 600 次/小时）
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           # Longbridge OpenAPI（美股/港股实时行情字段补充；不设则仅 YFinance/AkShare，无 [Longbridge] 调用）
           LONGBRIDGE_OAUTH_CLIENT_ID: ${{ vars.LONGBRIDGE_OAUTH_CLIENT_ID || secrets.LONGBRIDGE_OAUTH_CLIENT_ID }}
           LONGBRIDGE_OAUTH_TOKEN_CACHE_B64: ${{ secrets.LONGBRIDGE_OAUTH_TOKEN_CACHE_B64 }}

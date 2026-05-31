@@ -91,6 +91,13 @@ def normalize_stock_code(stock_code: str) -> str:
     code = stock_code.strip()
     upper = code.upper()
 
+    # Normalize TW prefix to canonical form (e.g. tw2330 -> TW2330, 2330.TW -> TW2330)
+    # Taiwan stocks: 4-digit (regular) or 5/6-digit (ETF like 00878, 006208)
+    if upper.startswith('TW') and not upper.startswith('TW.'):
+        candidate = upper[2:]
+        if candidate.isdigit() and 4 <= len(candidate) <= 6:
+            return f"TW{candidate}"
+
     # Normalize HK prefix to a canonical 5-digit form (e.g. hk1810 -> HK01810)
     if upper.startswith('HK') and not upper.startswith('HK.'):
         candidate = upper[2:]
@@ -127,6 +134,9 @@ def normalize_stock_code(stock_code: str) -> str:
         base, suffix = code.rsplit('.', 1)
         if suffix.upper() == 'HK' and base.isdigit() and 1 <= len(base) <= 5:
             return f"HK{base.zfill(5)}"
+        # Taiwan: 2330.TW / 00878.TW / 2330.TWO -> TW2330 / TW00878
+        if suffix.upper() in ('TW', 'TWO') and base.isdigit() and 4 <= len(base) <= 6:
+            return f"TW{base}"
         if base.upper() in ('SH', 'SS', 'SZ', 'BJ') and suffix.isdigit():
             return suffix
         if suffix.upper() in ('SH', 'SZ', 'SS', 'BJ') and base.isdigit():
@@ -161,6 +171,28 @@ def _is_hk_market(code: str) -> bool:
         return digits.isdigit() and 1 <= len(digits) <= 5
     if normalized.isdigit() and len(normalized) == 5:
         return True
+    return False
+
+
+def _is_tw_market(code: str) -> bool:
+    """
+    判定是否为台股代码（Taiwan Stock Exchange / TPEx）。
+
+    支持格式：
+      - TW2330 / TW00878（normalize_stock_code 输出形式）
+      - tw2330（小写前缀）
+      - 2330.TW / 00878.TW / 2330.TWO（带后缀）
+
+    注意：4 位纯数字不当成台股（与港股 5 位、A 股 6 位区分），
+    必须有 TW 前缀或 .TW/.TWO 后缀才识别为台股，避免误判。
+    """
+    normalized = (code or "").strip().upper()
+    if normalized.endswith((".TW", ".TWO")):
+        base = normalized.rsplit(".", 1)[0]
+        return base.isdigit() and 4 <= len(base) <= 6
+    if normalized.startswith("TW"):
+        digits = normalized[2:]
+        return digits.isdigit() and 4 <= len(digits) <= 6
     return False
 
 
@@ -573,6 +605,7 @@ class DataFetcherManager:
         "LongbridgeFetcher": {"hk", "us"},
         "FinnhubFetcher": {"us"},
         "AlphaVantageFetcher": {"us"},
+        "FinMindFetcher": {"tw"},
     }
 
     def __init__(self, fetchers: Optional[List[BaseFetcher]] = None):
@@ -695,7 +728,7 @@ class DataFetcherManager:
         market: str,
     ) -> List[BaseFetcher]:
         """Skip built-in daily fetchers that are known not to support a market."""
-        if market not in {"cn", "hk", "us"}:
+        if market not in {"cn", "hk", "us", "tw"}:
             return fetchers
 
         kept: List[BaseFetcher] = []
@@ -1092,6 +1125,16 @@ class DataFetcherManager:
         else:
             logger.debug("[数据源初始化] 跳过未配置的 AlphaVantageFetcher")
 
+        # FinMind 台股数据源（即使没 token 也可匿名呼叫，但会被限流）
+        # 只要环境变量存在（或为空字串）就实例化，避免台股代码完全无 fetcher 可用
+        import os as _os
+        finmind_token = _os.getenv("FINMIND_TOKEN", "").strip()
+        if finmind_token or _os.getenv("ENABLE_FINMIND_ANONYMOUS", "false").lower() == "true":
+            from .finmind_fetcher import FinMindFetcher
+            optional_fetchers.append(FinMindFetcher())
+        else:
+            logger.debug("[数据源初始化] 跳过未配置的 FinMindFetcher（设置 FINMIND_TOKEN 启用台股支持）")
+
         # 初始化数据源列表
         self._ensure_concurrency_guards()
         with self._fetchers_lock:
@@ -1165,13 +1208,16 @@ class DataFetcherManager:
         is_us_index = is_us_index_code(stock_code)
         is_us = is_us_index or is_us_stock_code(stock_code)
         is_hk = (not is_us) and _is_hk_market(stock_code)
+        is_tw = (not is_us) and (not is_hk) and _is_tw_market(stock_code)
         if is_hk:
             fetchers = self._filter_daily_fetchers_for_market(fetchers, "hk")
+        elif is_tw:
+            fetchers = self._filter_daily_fetchers_for_market(fetchers, "tw")
         fetchers = self._filter_fetchers_by_capability(fetchers, capability="daily_data")
         total_fetchers = len(fetchers)
 
         if total_fetchers == 0:
-            market_label = "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk else "A股"
+            market_label = "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk else "台股" if is_tw else "A股"
             error_summary = f"{market_label} {stock_code} 获取失败:\n暂无可用数据源"
             logger.error(f"[数据源终止] {stock_code} 获取失败: {error_summary}")
             raise DataFetchError(error_summary)

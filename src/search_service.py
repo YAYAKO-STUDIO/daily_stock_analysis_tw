@@ -2269,8 +2269,12 @@ class SearchService:
     
     @staticmethod
     def _is_foreign_stock(stock_code: str) -> bool:
-        """判断是否为港股或美股"""
+        """判断是否为港股或美股（台股不算 foreign，优先用繁中查询）"""
         code = stock_code.strip()
+        upper = code.upper()
+        # 台股不属于 foreign，让它走中文搜寻流程
+        if upper.startswith('TW') or upper.endswith('.TW') or upper.endswith('.TWO'):
+            return False
         # 美股：1-5个大写字母，可能包含点（如 BRK.B）
         if SearchService._US_STOCK_RE.match(code):
             return True
@@ -2313,6 +2317,10 @@ class SearchService:
             return True
         # Positive A-stock identification: 6-digit numeric codes (e.g. 600519)
         code = (stock_code or "").strip()
+        upper = code.upper()
+        # Taiwan stocks: TW prefix or .TW/.TWO suffix -> 繁中新闻偏好
+        if upper.startswith('TW') or upper.endswith('.TW') or upper.endswith('.TWO'):
+            return True
         return code.isdigit() and len(code) == 6
 
     @classmethod
