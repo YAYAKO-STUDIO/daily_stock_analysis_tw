@@ -49,16 +49,30 @@ _OPERATION_ADVICE_CANONICAL_MAP = {
     "强烈卖出": "strong_sell",
     "strong sell": "strong_sell",
     "strong_sell": "strong_sell",
+    # 繁體／台灣用語（LLM 以繁中輸出時走這裡，簡體 key 保留不動）
+    "強烈買入": "strong_buy",
+    "強烈買進": "strong_buy",
+    "買入": "buy",
+    "買進": "buy",
+    "加碼": "buy",
+    "加倉": "buy",
+    "洗盤觀察": "hold",
+    "觀察": "hold",
+    "觀望": "watch",
+    "減碼": "reduce",
+    "減倉": "reduce",
+    "賣出": "sell",
+    "強烈賣出": "strong_sell",
 }
 
 _OPERATION_ADVICE_TRANSLATIONS = {
-    "strong_buy": {"zh": "强烈买入", "en": "Strong Buy"},
-    "buy": {"zh": "买入", "en": "Buy"},
+    "strong_buy": {"zh": "強烈買進", "en": "Strong Buy"},
+    "buy": {"zh": "買進", "en": "Buy"},
     "hold": {"zh": "持有", "en": "Hold"},
-    "watch": {"zh": "观望", "en": "Watch"},
-    "reduce": {"zh": "减仓", "en": "Reduce"},
-    "sell": {"zh": "卖出", "en": "Sell"},
-    "strong_sell": {"zh": "强烈卖出", "en": "Strong Sell"},
+    "watch": {"zh": "觀望", "en": "Watch"},
+    "reduce": {"zh": "減碼", "en": "Reduce"},
+    "sell": {"zh": "賣出", "en": "Sell"},
+    "strong_sell": {"zh": "強烈賣出", "en": "Strong Sell"},
 }
 
 _TREND_PREDICTION_CANONICAL_MAP = {
@@ -85,14 +99,25 @@ _TREND_PREDICTION_CANONICAL_MAP = {
     "强烈看空": "strong_bearish",
     "strong bearish": "strong_bearish",
     "very bearish": "strong_bearish",
+    # 繁體／台灣用語
+    "強勢空頭": "strong_bearish",
+    "強烈看多": "strong_bullish",
+    "強勢多頭": "strong_bullish",
+    "多頭排列": "bullish",
+    "空頭排列": "bearish",
+    "弱勢多頭": "bullish",
+    "弱勢空頭": "bearish",
+    "盤整": "sideways",
+    "震盪": "sideways",
+    "強烈看空": "strong_bearish",
 }
 
 _TREND_PREDICTION_TRANSLATIONS = {
-    "strong_bullish": {"zh": "强烈看多", "en": "Strong Bullish"},
+    "strong_bullish": {"zh": "強烈看多", "en": "Strong Bullish"},
     "bullish": {"zh": "看多", "en": "Bullish"},
-    "sideways": {"zh": "震荡", "en": "Sideways"},
+    "sideways": {"zh": "震盪", "en": "Sideways"},
     "bearish": {"zh": "看空", "en": "Bearish"},
-    "strong_bearish": {"zh": "强烈看空", "en": "Strong Bearish"},
+    "strong_bearish": {"zh": "強烈看空", "en": "Strong Bearish"},
 }
 
 _CONFIDENCE_LEVEL_CANONICAL_MAP = {
@@ -117,13 +142,14 @@ _CHIP_HEALTH_CANONICAL_MAP = {
     "一般": "average",
     "average": "average",
     "警惕": "caution",
+    "警戒": "caution",
     "caution": "caution",
 }
 
 _CHIP_HEALTH_TRANSLATIONS = {
     "healthy": {"zh": "健康", "en": "Healthy"},
     "average": {"zh": "一般", "en": "Average"},
-    "caution": {"zh": "警惕", "en": "Caution"},
+    "caution": {"zh": "警戒", "en": "Caution"},
 }
 
 _BIAS_STATUS_CANONICAL_MAP = {
@@ -133,6 +159,7 @@ _BIAS_STATUS_CANONICAL_MAP = {
     "警惕": "caution",
     "caution": "caution",
     "危险": "danger",
+    "危險": "danger",
     "risk": "danger",
     "danger": "danger",
 }
@@ -140,11 +167,11 @@ _BIAS_STATUS_CANONICAL_MAP = {
 _BIAS_STATUS_TRANSLATIONS = {
     "safe": {"zh": "安全", "en": "Safe"},
     "caution": {"zh": "警戒", "en": "Caution"},
-    "danger": {"zh": "危险", "en": "Danger"},
+    "danger": {"zh": "危險", "en": "Danger"},
 }
 
 _PLACEHOLDER_BY_LANGUAGE = {
-    "zh": "待补充",
+    "zh": "待補充",
     "en": "TBD",
 }
 
@@ -154,12 +181,12 @@ _UNKNOWN_BY_LANGUAGE = {
 }
 
 _NO_DATA_BY_LANGUAGE = {
-    "zh": "数据缺失",
+    "zh": "資料缺失",
     "en": "Data unavailable",
 }
 
 _CHIP_UNAVAILABLE_BY_LANGUAGE = {
-    "zh": "筹码分布未启用或数据源暂不可用，未纳入筹码判断。",
+    "zh": "籌碼分布未啟用或資料來源暫不可用，未納入籌碼判斷。",
     "en": "Chip distribution is disabled or temporarily unavailable; chip signals were not used.",
 }
 
@@ -171,14 +198,14 @@ _CHIP_PLACEHOLDER_EXACT = {
     "null",
     "unknown",
     "tbd",
-    "数据缺失",
+    "資料缺失",
     "未知",
     "暂无",
-    "待补充",
+    "待補充",
 }
 
 _CHIP_PLACEHOLDER_HINTS = (
-    "数据缺失",
+    "資料缺失",
     "无法判断",
     "data unavailable",
     "unavailable",
@@ -195,7 +222,7 @@ _CHIP_UNAVAILABLE_REASON_KEYS = (
 )
 
 _GENERIC_STOCK_NAME_BY_LANGUAGE = {
-    "zh": "待确认股票",
+    "zh": "待確認股票",
     "en": "Unnamed Stock",
 }
 
@@ -571,7 +598,7 @@ def _is_placeholder_stock_name(value: Any, code: Any = None) -> bool:
     lowered = text.lower()
     if lowered in {"n/a", "na", "none", "null", "unknown"}:
         return True
-    if text in {"-", "—", "未知", "待补充"}:
+    if text in {"-", "—", "未知", "待補充"}:
         return True
 
     code_text = str(code or "").strip()

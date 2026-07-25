@@ -51,7 +51,7 @@ Requirements:
 """
             if report_language == "en":
                 return prompt + "\nAlways answer in English.\n"
-            return prompt + "\n默认使用中文回答。\n"
+            return prompt + "\n預設使用繁體中文（台灣用語）回答。\n"
 
         skills = ""
         if self.skill_instructions:
@@ -121,7 +121,7 @@ new decision_type values.
 ## 输出语言
 - 所有 JSON 键名保持不变。
 - `decision_type` 必须保持为 `buy|hold|sell`。
-- 所有面向用户的人类可读文本值必须使用中文。
+- 所有面向用户的人类可读文本值必須使用繁體中文（台灣用語，例如用「本益比」不用「市盈率」、用「權值股」不用「權重股」）。
 """
 
     def build_user_message(self, ctx: AgentContext) -> str:

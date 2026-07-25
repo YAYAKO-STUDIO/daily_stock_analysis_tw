@@ -421,8 +421,8 @@ def _build_language_section(report_language: str, *, chat_mode: bool = False) ->
         return """
 ## 输出语言
 
-- 默认使用中文回答。
-- 若输出 JSON，键名保持不变，所有面向用户的文本值使用中文。
+- 預設使用繁體中文（台灣用語）回答。
+- 若输出 JSON，键名保持不变，所有面向用户的文本值使用繁體中文（台灣用語）。
 """
 
     if normalized == "en":
@@ -440,7 +440,7 @@ def _build_language_section(report_language: str, *, chat_mode: bool = False) ->
 
 - 所有 JSON 键名保持不变。
 - `decision_type` 必须保持为 `buy|hold|sell`。
-- 所有面向用户的人类可读文本值必须使用中文。
+- 所有面向用户的人类可读文本值必須使用繁體中文（台灣用語，例如用「本益比」不用「市盈率」、用「權值股」不用「權重股」）。
 """
 
 
@@ -754,7 +754,7 @@ class AgentExecutor:
             if report_language == "en":
                 parts.append("输出语言: English（所有 JSON 键名保持不变，所有面向用户的文本值使用英文）")
             else:
-                parts.append("输出语言: 中文（所有 JSON 键名保持不变，所有面向用户的文本值使用中文）")
+                parts.append("輸出語言: 繁體中文（台灣用語）（所有 JSON 键名保持不变，所有面向用户的文本值使用繁體中文（台灣用語））")
 
             market_phase_section = format_market_phase_prompt_section(
                 context.get("market_phase_context"),
