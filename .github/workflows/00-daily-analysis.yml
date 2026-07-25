@@ -465,15 +465,58 @@ jobs:
             echo "⚡ 已启用强制运行模式（跳过交易日检查）"
           fi
 
-          # 执行分析
+          # 执行分析（输出同时留一份，供后面的静默失败检测使用）
           if [ "$MODE" = "market-only" ]; then
-            python main.py --market-review $FORCE_RUN_ARG
+            python main.py --market-review $FORCE_RUN_ARG 2>&1 | tee run_output.txt
           elif [ "$MODE" = "stocks-only" ]; then
-            python main.py --no-market-review $FORCE_RUN_ARG
+            python main.py --no-market-review $FORCE_RUN_ARG 2>&1 | tee run_output.txt
           else
-            python main.py $FORCE_RUN_ARG
+            python main.py $FORCE_RUN_ARG 2>&1 | tee run_output.txt
           fi
-      
+          # 保留 python 的退出码，不要被 tee 盖掉
+          exit "${PIPESTATUS[0]}"
+
+      # 静默失败检测：脚本会吞掉 LLM 错误后正常退出，Actions 仍显示绿色 success。
+      # 这里显式检查「成功: N」，N=0 时让整个 job 变红，避免坏了好几周都没人发现。
+      - name: 检测静默失败
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f run_output.txt ]; then
+            echo "::warning::找不到 run_output.txt，跳过检测"
+            exit 0
+          fi
+
+          SUMMARY=$(grep -oE "成功: [0-9]+, 失败: [0-9]+" run_output.txt | tail -1)
+          if [ -z "$SUMMARY" ]; then
+            echo "ℹ️ 未找到分析汇总（可能是 market-only 模式或非交易日跳过），不判定失败"
+            exit 0
+          fi
+
+          OK=$(echo "$SUMMARY"  | grep -oE "成功: [0-9]+" | grep -oE "[0-9]+")
+          BAD=$(echo "$SUMMARY" | grep -oE "失败: [0-9]+" | grep -oE "[0-9]+")
+          echo "📊 $SUMMARY"
+
+          # 常见根因直接点名，省得每次都要翻几千行 log
+          if grep -q "credit balance is too low" run_output.txt; then
+            echo "::error::Anthropic API 余额不足，请到 console.anthropic.com/settings/billing 充值"
+          elif grep -qE "rate_limit|429" run_output.txt; then
+            echo "::error::LLM 触发速率限制"
+          elif grep -qE "invalid.*api.?key|authentication" run_output.txt; then
+            echo "::error::LLM API Key 无效或未配置"
+          fi
+
+          if [ "$OK" -eq 0 ] && [ "$BAD" -gt 0 ]; then
+            echo "::error::全部 $BAD 档分析失败，成功 0 档 — 本次推送没有任何有效内容"
+            exit 1
+          fi
+
+          if [ "$BAD" -gt 0 ]; then
+            echo "::warning::有 $BAD 档分析失败（成功 $OK 档）"
+          fi
+          echo "✅ 成功 $OK 档"
+
+
       - name: 上传分析报告
         uses: actions/upload-artifact@v6
         if: always()
