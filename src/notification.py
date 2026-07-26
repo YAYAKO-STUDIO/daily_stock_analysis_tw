@@ -2156,6 +2156,11 @@ class NotificationService(
         Returns:
             Structured dispatch diagnostics.
         """
+        # 輸出邊界統一轉繁體（見 src/zh_tw.py）：模板字串散在近千處，
+        # 在這裡轉一次比逐處改省事，也不會跟上游更新衝突。
+        from src.zh_tw import to_traditional
+        content = to_traditional(content)
+
         context_success = self.send_to_context(content)
         if not self.should_broadcast_static_channels():
             if context_success:
@@ -2389,9 +2394,11 @@ class NotificationService(
         reports_dir.mkdir(parents=True, exist_ok=True)
         
         filepath = reports_dir / filename
-        
+
+        from src.zh_tw import to_traditional
+
         with open(filepath, 'w', encoding='utf-8') as f:
-            f.write(content)
+            f.write(to_traditional(content))
         
         logger.info(f"日报已保存到: {filepath}")
         return str(filepath)
